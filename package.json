@@ -1,0 +1,14 @@
+{
+  "name": "quay-so-may-man",
+  "version": "1.0.0",
+  "description": "Màn hình quay số may mắn Tất niên 2026 – VBOOK HOA KỲ (HTML + Node.js + SQLite)",
+  "private": true,
+  "main": "server.js",
+  "scripts": {
+    "start": "node --no-warnings server.js"
+  },
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "license": "UNLICENSED"
+}
