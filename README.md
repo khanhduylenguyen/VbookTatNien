@@ -41,7 +41,12 @@ Trình duyệt sẽ tự mở trang **http://localhost:3000**. Nếu không tự
 | Số không phát phiếu | **Cài đặt** → ô "Bỏ qua các số", ví dụ `13, 120, 299`. |
 | Đổi số lượng giải, khoảng số, câu chúc | **Cài đặt**. Mặc định: 001–350, 100 giải. |
 | Nhạc khi quay | **Cài đặt** → "Chọn file nhạc trên máy…" (MP3/WAV). Để trống thì dùng nhạc có sẵn. Bấm **Nghe thử** để kiểm tra. |
+| Nhạc chờ (nhạc Tết phát nhỏ khi chưa quay) | Mặc định bật. Bấm QUAY thì nhạc chờ tự nhỏ dần rồi tắt; có kết quả khoảng 3 giây sau thì tự phát lại. Bấm nút **Nhạc chờ** hoặc phím **M** để tắt/bật, ví dụ khi MC phát biểu. Trình duyệt chỉ cho phát tiếng sau lần bấm chuột hoặc bấm phím đầu tiên trên trang. |
+| Đổi bài nhạc chờ | **Cài đặt** → "Chọn file nhạc chờ trên máy…" (MP3). Để trống thì dùng nhạc Tết có sẵn (tự soạn, không lời). Bấm **Nghe thử** để kiểm tra. |
 | Lấy danh sách người trúng | Bấm **Sao chép** rồi dán vào Zalo. |
+| Quay liên tục 5 hoặc 10 số một lần | Chọn **5 số** hoặc **10 số** phía trên nút QUAY rồi bấm QUAY (hoặc phím cách) một lần. Phiếu tự quay ra lần lượt từng số (khoảng 5 giây mỗi số), các số của đợt hiện ở ô **Đợt** bên phải; hết đợt hiện bảng tổng hợp, bấm phím bất kỳ để đóng. Không vượt quá số giải còn lại. |
+| Người trúng trong đợt vắng mặt | Bấm **2 lần** vào số đó trong ô **Đợt** ở cột phải. Sau đó chọn **1 số** và bấm QUAY để quay bù. |
+| Chiếu lên màn LED 4 m × 3 m (khung 4:3) | Không cần chỉnh gì. Khi màn hình hoặc cửa sổ trình duyệt có tỉ lệ gần 4:3 (ví dụ 1024×768, 1440×1080, 1600×1200), giao diện tự chuyển sang bố cục 4:3, cao hơn và lấp kín màn. Nhờ kỹ thuật LED đặt độ phân giải máy tính đúng với màn LED, rồi mở trình duyệt toàn màn hình (F11). |
 | Cho tất cả số đã trúng quay lại được từ đầu (ví dụ sau khi chạy thử) | Bấm **Đặt lại tất cả** ở cột bên phải, bấm 2 lần. Kết quả cũ không mất mà được chuyển vào bảng lưu trữ `draw_history`. |
 
 **Không trùng số:** máy chủ chọn số ngẫu nhiên trong các số còn lại. Cột `number` trong bảng `draws` có ràng buộc `UNIQUE`, nên một số không bao giờ được trúng 2 lần, kể cả khi mở trang ở nhiều cửa sổ. Số chạy nhấp nháy trong lúc quay chỉ là hiệu ứng.
@@ -74,7 +79,7 @@ quay-so-may-man/
 
 | Bảng | Nội dung |
 | --- | --- |
-| `settings` | 1 dòng duy nhất: khoảng số, số lượng giải, câu chúc, bật/tắt âm thanh, tên file nhạc |
+| `settings` | 1 dòng duy nhất: khoảng số, số lượng giải, câu chúc, bật/tắt âm thanh, tên file nhạc khi quay, bật/tắt và tên file nhạc chờ |
 | `excluded_numbers` | Các số bỏ qua, không phát phiếu |
 | `draws` | Mỗi lượt quay: số trúng (UNIQUE), vắng mặt hay không, thời gian |
 | `draw_history` | Lưu trữ kết quả cũ mỗi lần bấm "Đặt lại tất cả" (cột `reset_at` là lúc đặt lại) |
@@ -93,12 +98,13 @@ SELECT * FROM draw_history ORDER BY id;       -- kết quả cũ trước các l
 | Phương thức | Đường dẫn | Mô tả |
 | --- | --- | --- |
 | GET | `/api/state` | Toàn bộ trạng thái: cài đặt, số bỏ qua, các lượt quay, số còn lại |
-| PUT | `/api/settings` | Lưu cài đặt `{ from, to, total, headline, sound, excluded: [] }` |
+| PUT | `/api/settings` | Lưu cài đặt `{ from, to, total, headline, sound, idle, excluded: [] }` |
 | POST | `/api/draws` | Quay 1 số, trả về `{ draw: { id, number, prizeNo }, state }` |
 | POST | `/api/draws/:id/absent` | Đánh dấu vắng mặt |
 | DELETE | `/api/draws/last` | Hoàn tác lượt cuối |
 | DELETE | `/api/draws` | Đặt lại tất cả: chuyển kết quả vào `draw_history`, mọi số quay lại được. Trả về `{ cleared, state }` |
-| GET / PUT / DELETE | `/api/music` | Lấy, tải lên (body là file, header `X-File-Name`), xóa file nhạc |
+| GET / PUT / DELETE | `/api/music` | Lấy, tải lên (body là file, header `X-File-Name`), xóa file nhạc khi quay |
+| GET / PUT / DELETE | `/api/idle-music` | Tương tự, cho file nhạc chờ |
 
 ## 7. Tùy chọn khi chạy
 
@@ -112,3 +118,13 @@ SELECT * FROM draw_history ORDER BY id;       -- kết quả cũ trước các l
 - **"Cổng 3000 đang bị dùng"**: server đã chạy ở cửa sổ khác, chỉ cần mở http://localhost:3000. Hoặc đổi cổng như mục 7.
 - **Trang báo "Không kết nối được máy chủ"**: cửa sổ server đã bị tắt, hãy chạy lại.
 - **Không nghe tiếng**: kiểm tra nút "Âm thanh: bật", loa máy tính, và tab Chrome không bị tắt tiếng.
+
+## Đưa lên GitHub Pages (tự động bằng GitHub Actions)
+
+File `.github/workflows/deploy-pages.yml` tự đưa **bản HTML 1 file** (`Quay so may man.html`) lên GitHub Pages mỗi khi đẩy code lên nhánh `main`. Bản Node.js + SQLite cần máy chủ chạy liên tục nên không chạy trên GitHub Pages; hôm tiệc vẫn nên chạy bằng `Chay quay so.bat` trên máy.
+
+1. Đẩy code lên: `git add .` → `git commit -m "..."` → `git push`
+2. Lần đầu: trên GitHub vào **Settings → Pages → Source: GitHub Actions**, rồi vào tab **Actions** chạy lại workflow "Đưa màn quay số lên GitHub Pages" (nút *Re-run* hoặc *Run workflow*).
+3. Link trang: `https://<tên-tài-khoản>.github.io/<tên-repo>/`
+
+Lưu ý: bản trên GitHub Pages lưu kết quả quay trong trình duyệt của máy đang mở trang. Repo công khai thì ai có link cũng mở được; repo riêng tư thì GitHub Pages cần gói GitHub trả phí.

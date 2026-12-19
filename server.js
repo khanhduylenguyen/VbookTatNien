@@ -28,6 +28,7 @@ const PUBLIC = path.join(ROOT, 'public');
 const DATA = path.join(ROOT, 'data');
 const MUSIC_DIR = path.join(DATA, 'nhac');
 const MUSIC_FILE = path.join(MUSIC_DIR, 'nhac-quay-so.bin');
+const IDLE_FILE = path.join(MUSIC_DIR, 'nhac-cho.bin');
 const MAX_JSON = 100 * 1024;
 const MAX_MUSIC = 40 * 1024 * 1024;
 const DEFAULT_HEADLINE = 'Lộc xuân gõ cửa, may mắn gọi tên';
@@ -36,6 +37,13 @@ const DEFAULT_HEADLINE = 'Lộc xuân gõ cửa, may mắn gọi tên';
 fs.mkdirSync(DATA, { recursive: true });
 const db = new Database(path.join(DATA, 'quay-so.db'));
 db.exec(fs.readFileSync(path.join(ROOT, 'db', 'schema.sql'), 'utf8'));
+// Nâng cấp cơ sở dữ liệu tạo từ bản cũ: thêm các cột nhạc chờ nếu chưa có (kết quả cũ giữ nguyên)
+{
+  const cols = new Set(db.prepare('PRAGMA table_info(settings)').all().map((c) => c.name));
+  if (!cols.has('idle_on')) db.exec('ALTER TABLE settings ADD COLUMN idle_on INTEGER NOT NULL DEFAULT 1 CHECK (idle_on IN (0, 1))');
+  if (!cols.has('idle_name')) db.exec('ALTER TABLE settings ADD COLUMN idle_name TEXT');
+  if (!cols.has('idle_type')) db.exec('ALTER TABLE settings ADD COLUMN idle_type TEXT');
+}
 
 const q = {
   settings: db.prepare('SELECT * FROM settings WHERE id = 1'),
@@ -52,9 +60,10 @@ const q = {
     "INSERT INTO draw_history (reset_at, number, absent, created_at) SELECT datetime('now','localtime'), number, absent, created_at FROM draws ORDER BY id"
   ),
   updateSettings: db.prepare(
-    "UPDATE settings SET num_from = ?, num_to = ?, total_prizes = ?, headline = ?, sound = ?, updated_at = datetime('now','localtime') WHERE id = 1"
+    "UPDATE settings SET num_from = ?, num_to = ?, total_prizes = ?, headline = ?, sound = ?, idle_on = ?, updated_at = datetime('now','localtime') WHERE id = 1"
   ),
   setMusic: db.prepare("UPDATE settings SET music_name = ?, music_type = ?, updated_at = datetime('now','localtime') WHERE id = 1"),
+  setIdle: db.prepare("UPDATE settings SET idle_name = ?, idle_type = ?, updated_at = datetime('now','localtime') WHERE id = 1"),
   clearExcluded: db.prepare('DELETE FROM excluded_numbers'),
   addExcluded: db.prepare('INSERT OR IGNORE INTO excluded_numbers (number) VALUES (?)'),
 };
@@ -100,6 +109,8 @@ function state() {
       headline: s.headline,
       sound: !!s.sound,
       musicName: s.music_name || null,
+      idle: !!s.idle_on,
+      idleName: s.idle_name || null,
     },
     excluded,
     draws,
@@ -130,11 +141,12 @@ function saveSettings(b) {
   if (!(total >= 1 && total <= 999)) throw httpError(400, 'Số lượng giải phải từ 1 đến 999.');
   const headline = String(b.headline ?? '').trim().slice(0, 120) || DEFAULT_HEADLINE;
   const sound = b.sound === false ? 0 : 1;
+  const idle = b.idle === undefined ? q.settings.get().idle_on : b.idle === false ? 0 : 1;
   const excluded = Array.isArray(b.excluded)
     ? [...new Set(b.excluded.map(toInt).filter((n) => n >= from && n <= to))]
     : null;
   tx(() => {
-    q.updateSettings.run(from, to, total, headline, sound);
+    q.updateSettings.run(from, to, total, headline, sound, idle);
     if (excluded) {
       q.clearExcluded.run();
       for (const n of excluded) q.addExcluded.run(n);
@@ -209,30 +221,39 @@ const API = [
     console.log(`[${new Date().toLocaleTimeString('vi-VN')}] Đặt lại tất cả (${cleared} lượt đã chuyển vào lưu trữ)`);
     return { cleared, state: state() };
   }],
-  ['PUT', /^\/api\/music$/, async (req) => {
-    const buf = await readBody(req, MAX_MUSIC);
-    if (!buf.length) throw httpError(400, 'File nhạc rỗng.');
-    let name = 'nhac.mp3';
-    try { name = decodeURIComponent(req.headers['x-file-name'] || name).slice(0, 200); } catch (e) {}
-    const type = String(req.headers['content-type'] || 'audio/mpeg').slice(0, 100);
-    fs.mkdirSync(MUSIC_DIR, { recursive: true });
-    fs.writeFileSync(MUSIC_FILE + '.tmp', buf);
-    fs.renameSync(MUSIC_FILE + '.tmp', MUSIC_FILE);
-    q.setMusic.run(name, type);
-    return state();
-  }],
+  ['PUT', /^\/api\/music$/, (req) => saveMusicFile(req, MUSIC_FILE, q.setMusic)],
   ['DELETE', /^\/api\/music$/, () => {
     fs.rmSync(MUSIC_FILE, { force: true });
     q.setMusic.run(null, null);
     return state();
   }],
+  ['PUT', /^\/api\/idle-music$/, (req) => saveMusicFile(req, IDLE_FILE, q.setIdle)],
+  ['DELETE', /^\/api\/idle-music$/, () => {
+    fs.rmSync(IDLE_FILE, { force: true });
+    q.setIdle.run(null, null);
+    return state();
+  }],
 ];
 
-function serveMusic(res) {
+async function saveMusicFile(req, file, setStmt) {
+  const buf = await readBody(req, MAX_MUSIC);
+  if (!buf.length) throw httpError(400, 'File nhạc rỗng.');
+  let name = 'nhac.mp3';
+  try { name = decodeURIComponent(req.headers['x-file-name'] || name).slice(0, 200); } catch (e) {}
+  const type = String(req.headers['content-type'] || 'audio/mpeg').slice(0, 100);
+  fs.mkdirSync(MUSIC_DIR, { recursive: true });
+  fs.writeFileSync(file + '.tmp', buf);
+  fs.renameSync(file + '.tmp', file);
+  setStmt.run(name, type);
+  return state();
+}
+
+function serveMusic(res, idle) {
   const s = q.settings.get();
-  if (!s.music_name || !fs.existsSync(MUSIC_FILE)) return sendJson(res, 404, { error: 'Chưa có file nhạc.' });
-  res.writeHead(200, { 'Content-Type': s.music_type || 'audio/mpeg', 'Cache-Control': 'no-store' });
-  fs.createReadStream(MUSIC_FILE).pipe(res);
+  const [file, name, type] = idle ? [IDLE_FILE, s.idle_name, s.idle_type] : [MUSIC_FILE, s.music_name, s.music_type];
+  if (!name || !fs.existsSync(file)) return sendJson(res, 404, { error: 'Chưa có file nhạc.' });
+  res.writeHead(200, { 'Content-Type': type || 'audio/mpeg', 'Cache-Control': 'no-store' });
+  fs.createReadStream(file).pipe(res);
 }
 
 const MIME = {
@@ -271,6 +292,7 @@ const server = http.createServer(async (req, res) => {
   const { pathname } = new URL(req.url, 'http://localhost');
   try {
     if (pathname === '/api/music' && req.method === 'GET') return serveMusic(res);
+    if (pathname === '/api/idle-music' && req.method === 'GET') return serveMusic(res, true);
     if (pathname.startsWith('/api/')) {
       for (const [method, re, handler] of API) {
         const m = pathname.match(re);

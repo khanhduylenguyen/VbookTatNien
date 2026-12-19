@@ -2,11 +2,17 @@
 
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-/* Màn hình ngang: sân khấu 1920x1080 co giãn vừa khít, không bao giờ tràn */
+/* Màn hình ngang: sân khấu 1920x1080 co giãn vừa khít, không bao giờ tràn.
+   Màn tỉ lệ khoảng 4:3 (ví dụ LED 4 m x 3 m): sân khấu 1600x1200 để dùng hết chiều cao. */
 function fit() {
   const land = innerWidth >= innerHeight;
+  const r43 = land && innerWidth / innerHeight < 1.55;
   document.body.classList.toggle('fit', land);
-  if (land) document.body.style.setProperty('--k', Math.min(innerWidth / 1920, innerHeight / 1080));
+  document.body.classList.toggle('r43', r43);
+  if (land) {
+    const k = r43 ? Math.min(innerWidth / 1600, innerHeight / 1200) : Math.min(innerWidth / 1920, innerHeight / 1080);
+    document.body.style.setProperty('--k', k);
+  }
 }
 
 /* ---------- Nền Tết ---------- */

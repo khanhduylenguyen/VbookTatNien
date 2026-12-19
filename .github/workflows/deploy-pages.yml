@@ -1,0 +1,44 @@
+# Tự đưa màn quay số (bản HTML 1 file) lên GitHub Pages mỗi khi đẩy code lên nhánh main.
+# Lần đầu: vào repo trên GitHub > Settings > Pages > Source: chọn "GitHub Actions".
+name: Đưa màn quay số lên GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Lấy code
+        uses: actions/checkout@v5
+
+      - name: Chuẩn bị trang (bản HTML 1 file chạy được không cần máy chủ)
+        run: |
+          mkdir -p _site
+          cp "Quay so may man.html" _site/index.html
+
+      - name: Cấu hình GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Đóng gói trang
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - name: Đưa lên GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

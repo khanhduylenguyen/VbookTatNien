@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS settings (
   sound         INTEGER NOT NULL DEFAULT 1   CHECK (sound IN (0, 1)),
   music_name    TEXT,             -- tên file nhạc đã chọn (NULL = dùng nhạc có sẵn)
   music_type    TEXT,             -- kiểu file, ví dụ audio/mpeg
+  idle_on       INTEGER NOT NULL DEFAULT 1   CHECK (idle_on IN (0, 1)),  -- nhạc chờ khi chưa quay: 1 = bật
+  idle_name     TEXT,             -- tên file nhạc chờ (NULL = dùng nhạc Tết có sẵn)
+  idle_type     TEXT,
   updated_at    TEXT    NOT NULL DEFAULT (datetime('now', 'localtime')),
   CHECK (num_from <= num_to)
 );

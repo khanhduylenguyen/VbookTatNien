@@ -143,6 +143,9 @@ export function musicStart() {
 /** Khi số bắt đầu dừng: nhạc có sẵn lên cao và dồn trống */
 export function musicTense() { if (mus && !mus.file) mus.tense = true; }
 
+/** Quay liên tục nhiều số: nhạc có sẵn trở lại nhịp thường cho số kế tiếp */
+export function musicCalm() { if (mus && !mus.file) mus.tense = false; }
+
 export function musicStop(quick) {
   if (!mus) return;
   const m = mus;
@@ -189,4 +192,208 @@ export function tick() {
   if (musicOn()) return;
   const now = performance.now();
   if (now - lastTick > 85) { beep(1400, 0.03, 'square', 0.03); lastTick = now; }
+}
+
+/* ---------- Nhạc chờ (phát nhỏ khi chưa quay) ----------
+ * Nhạc Tết có sẵn: giai điệu ngũ cung tự soạn, tiếng gảy kiểu đàn tranh, trống và mõ nhẹ, lặp khoảng 38 giây.
+ * Hoặc file nhạc riêng (MP3…), phát lặp lại bằng thẻ <audio> để không tốn bộ nhớ.
+ */
+let idleEnabled = () => true;
+/** app.js truyền vào hàm cho biết nhạc chờ đang bật hay tắt */
+export function bindIdle(fn) { idleEnabled = fn; }
+
+const STEP = 0.3; // nốt móc đơn, khoảng 100 nhịp/phút
+// 16 ô nhịp, mỗi ô 8 nốt móc đơn; 0 = nghỉ (số là cao độ MIDI, thang ngũ cung Sol)
+const MELODY = [
+  74, 0, 76, 74, 71, 0, 67, 69,   71, 0, 0, 0, 74, 0, 71, 69,
+  67, 0, 69, 71, 74, 0, 76, 79,   76, 0, 0, 0, 0, 0, 74, 76,
+  79, 0, 76, 74, 76, 0, 74, 71,   74, 0, 0, 0, 71, 0, 69, 67,
+  69, 0, 71, 69, 67, 0, 64, 67,   67, 0, 0, 0, 0, 0, 0, 0,
+  79, 0, 81, 79, 76, 0, 74, 76,   79, 0, 0, 0, 83, 0, 81, 79,
+  76, 0, 79, 76, 74, 0, 71, 74,   76, 0, 0, 0, 0, 0, 74, 76,
+  79, 0, 76, 74, 71, 0, 74, 76,   74, 0, 0, 0, 71, 0, 69, 71,
+  67, 0, 69, 71, 74, 0, 71, 69,   67, 0, 0, 0, 0, 0, 0, 0,
+];
+const ROOTS = [43, 50, 40, 45, 40, 50, 45, 43, 40, 43, 45, 50, 40, 43, 50, 43];
+
+let idle = null;      // đang phát: { kind: 'synth', master, timer, next, step } hoặc { kind: 'file' }
+let idleAudio = null; // thẻ <audio> của file nhạc chờ riêng
+let idleUrl = '';
+let idleFadeT = 0;
+let idleWant = false; // đã yêu cầu bật nhạc chờ (có thể đang chờ trình duyệt cho phát tiếng)
+
+// Tiếng gảy dây: tắt dần như đàn tranh, nốt dài có luyến nhẹ từ dưới lên
+function pluck(m, t, vol, out, bend) {
+  const f = hz(m);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 1.2);
+  const lp = ac.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(4200, t);
+  lp.frequency.exponentialRampToValueAtTime(1400, t + 0.6);
+  g.connect(lp).connect(out);
+  [[1, 'triangle', 1], [2, 'sine', 0.35], [3, 'sine', 0.12]].forEach(([k, type, v]) => {
+    const o = ac.createOscillator();
+    const og = ac.createGain();
+    o.type = type;
+    if (bend) {
+      o.frequency.setValueAtTime(f * k * 2 ** (-2 / 12), t);
+      o.frequency.exponentialRampToValueAtTime(f * k, t + 0.09);
+    } else o.frequency.setValueAtTime(f * k, t);
+    og.gain.value = v;
+    o.connect(og).connect(g);
+    o.start(t);
+    o.stop(t + 1.25);
+  });
+}
+
+function idleNote(i, t) {
+  const out = idle.master;
+  const s = i % 128;
+  const bar = Math.floor(s / 8);
+  const k = s % 8;
+  const root = ROOTS[bar];
+  const m = MELODY[s];
+  if (m) pluck(m, t, 0.16, idle.mel, MELODY[s + 1] === 0 && MELODY[s + 2] === 0 && MELODY[s + 3] === 0);
+  if (k === 0 || k === 4) tone(hz(root), t, 0.55, 'sine', 0.22, out);
+  if (k === 2 || k === 6) pluck(root + 24 + (k === 2 ? 7 : 0), t, 0.035, out);
+  if (k === 0 && bar % 2 === 0) kick(t, idle.soft);
+  if (k === 3 || k === 7) tone(k === 3 ? 1250 : 1600, t, 0.045, 'sine', 0.07, out);
+  if (s % 32 === 0) noise(t, 0.5, 0.04, 6500, out);
+}
+
+function clearIdleFade() { clearInterval(idleFadeT); idleFadeT = 0; }
+
+// Đổi âm lượng thẻ <audio> từ từ, xong thì gọi done
+function fadeAudio(a, to, ms, done) {
+  clearIdleFade();
+  const from = a.volume;
+  const t0 = performance.now();
+  idleFadeT = setInterval(() => {
+    const k = Math.min(1, (performance.now() - t0) / ms);
+    a.volume = Math.max(0, Math.min(1, from + (to - from) * k));
+    if (k >= 1) { clearIdleFade(); if (done) done(); }
+  }, 40);
+}
+
+/** Bật nhạc chờ (nhỏ dần lên trong khoảng 1,5 giây). Gọi lại khi đang phát thì không sao. */
+export function idleStart() {
+  if (!enabled() || !idleEnabled()) return idleStop(true);
+  idleWant = true;
+  try {
+    if (idleAudio) {
+      const a = idleAudio;
+      idle = { kind: 'file' };
+      if (a.paused) { a.volume = 0; a.play().catch(() => { idle = null; }); }
+      fadeAudio(a, 0.55, 1500);
+      return;
+    }
+    if (idle && idle.kind === 'synth') {
+      idle.master.gain.setTargetAtTime(0.3, ac.currentTime, 0.4);
+      return;
+    }
+    actx();
+    if (ac.state !== 'running') {
+      // trình duyệt chưa cho phát tiếng: bật ngay khi được phép (sau lần bấm chuột/phím đầu tiên)
+      ac.resume().then(() => { if (idleWant && !idle) idleStart(); }, () => {});
+      return;
+    }
+    const master = ac.createGain();
+    master.gain.setValueAtTime(0.0001, ac.currentTime);
+    master.gain.setTargetAtTime(0.3, ac.currentTime, 0.4);
+    master.connect(ac.destination);
+    const soft = ac.createGain();
+    soft.gain.value = 0.45;
+    soft.connect(master);
+    // giai điệu có tiếng vang nhẹ cho thoáng
+    const mel = ac.createGain();
+    mel.connect(master);
+    const dl = ac.createDelay(1);
+    dl.delayTime.value = STEP * 1.5;
+    const fb = ac.createGain();
+    fb.gain.value = 0.28;
+    const wet = ac.createGain();
+    wet.gain.value = 0.35;
+    mel.connect(dl);
+    dl.connect(fb).connect(dl);
+    dl.connect(wet).connect(master);
+    idle = { kind: 'synth', master, soft, mel, next: ac.currentTime + 0.1, step: 0, timer: 0 };
+    const me = idle;
+    me.timer = setInterval(() => {
+      if (idle !== me) return clearInterval(me.timer);
+      while (me.next < ac.currentTime + 0.2) {
+        idleNote(me.step, me.next);
+        me.next += STEP;
+        me.step++;
+      }
+    }, 30);
+  } catch (e) {
+    idle = null;
+  }
+}
+
+/** Tắt nhạc chờ: nhỏ dần trong khoảng 0,6 giây (quick: gần như tắt ngay) */
+export function idleStop(quick) {
+  idleWant = false;
+  if (!idle) return;
+  const m = idle;
+  idle = null;
+  if (m.kind === 'file') {
+    if (idleAudio) {
+      const a = idleAudio;
+      fadeAudio(a, 0, quick ? 120 : 600, () => { if (!idle) a.pause(); });
+    }
+    return;
+  }
+  clearInterval(m.timer);
+  const t = ac.currentTime;
+  m.master.gain.cancelScheduledValues(t);
+  m.master.gain.setTargetAtTime(0, t, quick ? 0.04 : 0.18);
+  setTimeout(() => { try { m.master.disconnect(); } catch (e) { /* bỏ qua */ } }, 2500);
+}
+
+export const idleOn = () => !!idle;
+
+/**
+ * Nạp file nhạc chờ riêng (Blob); truyền null để dùng nhạc Tết có sẵn.
+ * report(text) nhận dòng trạng thái để hiện lên màn hình.
+ */
+export function setIdleMusic(blob, name, report) {
+  const was = !!idle;
+  idleStop(true);
+  if (idleAudio) { idleAudio.pause(); idleAudio.removeAttribute('src'); idleAudio = null; }
+  if (idleUrl) { URL.revokeObjectURL(idleUrl); idleUrl = ''; }
+  if (!blob) {
+    report('Đang dùng nhạc Tết có sẵn');
+    if (was) idleStart();
+    return Promise.resolve(false);
+  }
+  report(`Đang nạp file: ${name}…`);
+  return new Promise((resolve) => {
+    const a = new Audio();
+    idleUrl = URL.createObjectURL(blob);
+    a.loop = true;
+    a.preload = 'auto';
+    a.volume = 0;
+    const ok = () => {
+      a.removeEventListener('error', bad);
+      idleAudio = a;
+      report(`Đang dùng file: ${name}`);
+      if (was) idleStart();
+      resolve(true);
+    };
+    const bad = () => {
+      a.removeEventListener('canplay', ok);
+      URL.revokeObjectURL(idleUrl);
+      idleUrl = '';
+      report(`Không đọc được file "${name}". Hãy thử file MP3 khác. Tạm dùng nhạc Tết có sẵn.`);
+      if (was) idleStart();
+      resolve(false);
+    };
+    a.addEventListener('canplay', ok, { once: true });
+    a.addEventListener('error', bad, { once: true });
+    a.src = idleUrl;
+  });
 }

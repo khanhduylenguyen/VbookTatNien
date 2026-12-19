@@ -93,6 +93,46 @@ input { width: 100%; min-height: 48px; font-size: 18px; border-radius: 10px; bor
 #reset, #resetAll.armed, #undo.armed { background: #7a1d2b; }
 #formErr { color: #ffb4a8; min-height: 0; }
 .sr { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+/* Chọn số lượng mỗi lần quay: 1, 5 hoặc 10 số */
+.seg { display: flex; gap: 8px; }
+.seg button { flex: 1; justify-content: center; min-height: 48px; font-size: 18px; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--gold); color: var(--deep); box-shadow: none; text-shadow: none; }
+.seg button:disabled { opacity: .55; cursor: default; }
+
+/* Đợt đang quay (cột phải) */
+.batch { display: none; padding: 12px 14px; border-radius: 14px; background: rgba(13, 26, 82, .85); box-shadow: inset 0 0 0 1px rgba(244, 205, 121, .55); }
+.batch.show { display: block; }
+.batch h3 { margin: 0 0 10px; font: 400 26px/1.1 Anton, sans-serif; color: var(--gold); }
+.bnums { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.bn { justify-content: center; min-height: 50px; padding: 0; font: 400 32px/1 Anton, sans-serif; color: #fff; background: rgba(255, 255, 255, .08); box-shadow: none; border-radius: 8px; }
+.bn.new { background: var(--gold); color: var(--deep); text-shadow: none; }
+.bn.out { color: var(--soft); text-decoration: line-through; }
+.bn.armed { background: #7a1d2b; font: 600 15px/1.1 "Be Vietnam Pro", sans-serif; }
+.bn.wait { display: flex; align-items: center; color: rgba(255, 255, 255, .35); }
+
+/* Bảng tổng hợp cuối đợt */
+.summary { position: absolute; inset: 0; z-index: 5; display: none; align-items: center; justify-content: center; background: rgba(6, 12, 46, .82); cursor: pointer; }
+.summary.open { display: flex; animation: sumIn .3s ease-out; }
+.sbox { max-width: 92%; padding: 40px 56px 32px; border-radius: 24px; background: #16206b; box-shadow: 0 0 0 4px var(--gold), 0 0 90px rgba(244, 205, 121, .45); text-align: center; }
+.stitle { margin: 0 0 24px; font: 400 56px/1.1 Anton, sans-serif; color: var(--gold); }
+.snums { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px 48px; max-width: 1340px; margin: 0 auto; }
+.snums.many { max-width: 1150px; }
+.snums div { width: 230px; display: flex; flex-direction: column; align-items: center; animation: numIn .5s ease-out both; animation-delay: calc(var(--i) * 90ms); }
+.snums b { font: 400 140px/1 Anton, sans-serif; color: #fff; }
+.snums.many div { width: 190px; }
+.snums.many b { font-size: 112px; }
+.snums span { margin-top: 6px; font-size: 22px; color: var(--soft); }
+.snums .out b { color: var(--soft); text-decoration: line-through; }
+.shint { margin: 24px 0 0; font-size: 20px; color: var(--soft); }
+@keyframes sumIn { from { opacity: 0; } }
+@keyframes numIn { 0% { opacity: 0; transform: scale(.6); } 70% { opacity: 1; transform: scale(1.06); } 100% { transform: scale(1); } }
+body:not(.fit) .summary { position: fixed; }
+body:not(.fit) .sbox { padding: 24px 20px; }
+body:not(.fit) .stitle { font-size: 32px; }
+body:not(.fit) .snums, body:not(.fit) .snums.many { max-width: 300px; gap: 12px 28px; }
+body:not(.fit) .snums div, body:not(.fit) .snums.many div { width: 120px; }
+body:not(.fit) .snums b, body:not(.fit) .snums.many b { font-size: 64px; }
+
 .pick { display: inline-flex; align-items: center; min-height: 48px; margin: 0; padding: 0 18px; border-radius: 10px; background: var(--gold); color: var(--deep); font-size: 16px; font-weight: 700; cursor: pointer; }
 .sr:focus-visible + .pick { outline: 3px solid var(--lemon); outline-offset: 2px; }
 
@@ -115,3 +155,14 @@ body.fit .pline { font-size: 28px; }
 body.fit #msg strong { font-size: 46px; }
 body.fit .ticket { height: 1000px; }
 body.fit .right { max-height: 1000px; }
+
+/* ---------- Màn 4:3 (LED 4 m x 3 m): sân khấu 1600x1200 ---------- */
+body.fit.r43 .app { width: 1600px; height: 1200px; padding: 44px 52px; gap: 44px; background-size: 700px 1200px; }
+body.fit.r43 .side { max-width: 430px; }
+body.fit.r43 .ticket { height: 1110px; }
+body.fit.r43 .right { max-height: 1110px; }
+body.fit.r43 h1 { font-size: 84px; }
+body.fit.r43 .lan.a, body.fit.r43 .lan.c { height: 16vh; }
+body.fit.r43 .lan.b, body.fit.r43 .lan.d { height: 10vh; }
+body.fit.r43 .goat.l { height: min(19vh, 12vw); left: 1vw; }
+body.fit.r43 .goat.r { height: min(17vh, 11vw); right: 1vw; }

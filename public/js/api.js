@@ -24,7 +24,7 @@ async function call(method, url, body, headers = {}) {
 export const api = {
   /** Toàn bộ trạng thái: cài đặt, số bị loại, các lượt quay */
   state: () => call('GET', '/api/state'),
-  /** Lưu cài đặt: { from, to, total, headline, sound, excluded: [] } */
+  /** Lưu cài đặt: { from, to, total, headline, sound, idle, excluded: [] } */
   saveSettings: (s) => call('PUT', '/api/settings', s),
   /** Máy chủ chọn số trúng → { draw: { id, number, prizeNo }, state } */
   draw: () => call('POST', '/api/draws'),
@@ -43,12 +43,24 @@ export const api = {
   /** Bỏ file nhạc, quay về nhạc có sẵn */
   deleteMusic: () => call('DELETE', '/api/music'),
   /** Lấy file nhạc đã lưu (Blob) hoặc null nếu chưa có */
-  async music() {
-    try {
-      const r = await fetch('/api/music', { cache: 'no-store' });
-      return r.ok ? await r.blob() : null;
-    } catch (e) {
-      return null;
-    }
-  },
+  music: () => getBlob('/api/music'),
+  /** Tải file nhạc chờ lên máy chủ */
+  uploadIdle: (file) =>
+    call('PUT', '/api/idle-music', file, {
+      'Content-Type': file.type || 'audio/mpeg',
+      'X-File-Name': encodeURIComponent(file.name),
+    }),
+  /** Bỏ file nhạc chờ, quay về nhạc Tết có sẵn */
+  deleteIdle: () => call('DELETE', '/api/idle-music'),
+  /** Lấy file nhạc chờ đã lưu (Blob) hoặc null nếu chưa có */
+  idleMusic: () => getBlob('/api/idle-music'),
 };
+
+async function getBlob(url) {
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    return r.ok ? await r.blob() : null;
+  } catch (e) {
+    return null;
+  }
+}

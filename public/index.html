@@ -235,15 +235,21 @@
     <h1>Quay số<br>may mắn</h1>
     <p class="pline" id="pline">Lộc xuân gõ cửa, may mắn gọi tên</p>
     <div class="count"><div><b id="done">0/100</b>giải đã trao</div><div><b id="left">350</b>số còn lại</div></div>
+    <div class="seg" id="seg" role="group" aria-label="Số lượng mỗi lần quay">
+      <button type="button" data-n="1" aria-pressed="true">1 số</button>
+      <button type="button" data-n="5" aria-pressed="false">5 số</button>
+      <button type="button" data-n="10" aria-pressed="false">10 số</button>
+    </div>
     <button id="go" type="button" disabled>QUAY</button>
     <div id="msg" role="status" aria-live="polite">Đang kết nối máy chủ…</div>
     <div class="tools">
       <button id="absent" type="button" disabled>Vắng mặt, quay lại</button>
       <button id="full" type="button">Toàn màn hình</button>
       <button id="snd" type="button" aria-pressed="true">Âm thanh: bật</button>
+      <button id="idle" type="button" aria-pressed="true">Nhạc chờ: bật</button>
       <button id="cfg" type="button">Cài đặt</button>
     </div>
-    <p class="hint">Phím cách: quay · F: toàn màn hình</p>
+    <p class="hint">Phím cách: quay · F: toàn màn hình · M: nhạc chờ</p>
   </section>
 
   <!-- Cột giữa: phiếu -->
@@ -266,8 +272,21 @@
         <button id="copy" type="button">Sao chép</button>
       </div>
     </div>
+    <div class="batch" id="batch" aria-live="polite">
+      <h3>Đợt <span id="bno">1</span> · <span id="bcount">0/10</span></h3>
+      <div class="bnums" id="bnums"></div>
+    </div>
     <ol id="list"></ol>
   </section>
+
+  <!-- Bảng tổng hợp cuối đợt (quay liên tục 5 hoặc 10 số) -->
+  <div class="summary" id="summary" role="dialog" aria-modal="true" aria-labelledby="stitle">
+    <div class="sbox">
+      <p class="stitle" id="stitle"></p>
+      <div class="snums" id="snums"></div>
+      <p class="shint">Bấm phím bất kỳ hoặc bấm vào bảng để đóng</p>
+    </div>
+  </div>
 </main>
 
 <!-- Bảng cài đặt -->
@@ -286,6 +305,12 @@
       <input id="mfile" class="sr" type="file" accept="audio/*"><label for="mfile" class="pick">Chọn file nhạc trên máy…</label>
       <p id="mname" style="margin:8px 0">Đang dùng nhạc có sẵn</p>
       <div class="tools"><button id="mtest" type="button">Nghe thử</button><button id="mclear" type="button" disabled>Dùng nhạc có sẵn</button></div>
+    </div>
+    <div>
+      <label for="ifile">Nhạc chờ: phát nhỏ khi chưa quay, tự tắt khi bấm Quay (để trống thì dùng nhạc Tết có sẵn)</label>
+      <input id="ifile" class="sr" type="file" accept="audio/*"><label for="ifile" class="pick">Chọn file nhạc chờ trên máy…</label>
+      <p id="iname" style="margin:8px 0">Đang dùng nhạc Tết có sẵn</p>
+      <div class="tools"><button id="itest" type="button">Nghe thử</button><button id="iclear" type="button" disabled>Dùng nhạc Tết có sẵn</button></div>
     </div>
     <p>Kết quả, cài đặt và file nhạc được lưu trong cơ sở dữ liệu trên máy chạy server (thư mục data).</p>
     <p id="formErr" role="alert"></p>
