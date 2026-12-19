@@ -321,7 +321,7 @@ server.on('error', (e) => {
 server.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
   console.log('==============================================');
-  console.log(' QUAY SỐ MAY MẮN – TẤT NIÊN 2026 – VBOOK HOA KỲ');
+  console.log(' VÒNG QUAY MAY MẮN – TẤT NIÊN 2026 – VBOOK HOA KỲ');
   console.log(`  Mở trình duyệt: ${url}`);
   console.log(`  Dữ liệu lưu tại: ${path.join(DATA, 'quay-so.db')}`);
   console.log('  Tắt server: bấm Ctrl + C');
